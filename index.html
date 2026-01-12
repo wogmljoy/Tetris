@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>웹 테트리스</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+        
+        /* Game Constants based on JS: COLS=10, ROWS=20, BLOCK_SIZE=30px */
+        :root {
+            --block-size: 30px;
+            --board-width: calc(10 * var(--block-size));
+            --board-height: calc(20 * var(--block-size));
+        }
+
+        body {
+            background-color: #111827; /* Dark Gray Background */
+            color: #ecf0f1;
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            align-items: center;
+            width: 100%;
+            max-width: 900px;
+        }
+
+        h1 {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 2.5rem;
+            color: #4ade80; /* Green highlight */
+            text-shadow: 0 0 10px rgba(74, 222, 128, 0.5);
+            margin-bottom: 20px;
+        }
+
+        .game-area {
+            display: flex;
+            gap: 30px;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .board-and-info {
+            display: flex;
+            gap: 30px;
+        }
+
+        /* ---------------- Board Styles ---------------- */
+        #game-board {
+            width: var(--board-width);
+            height: var(--board-height);
+            background-color: #1f2937; /* Even darker blue/gray */
+            border: 8px solid #374151;
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5), inset 0 0 10px rgba(0, 0, 0, 0.3);
+            display: grid;
+            grid-template-columns: repeat(10, var(--block-size));
+            grid-template-rows: repeat(20, var(--block-size));
+            position: relative;
+        }
+
+        .grid-cell {
+            width: 100%;
+            height: 100%;
+            box-sizing: border-box;
+            border: 1px solid rgba(255, 255, 255, 0.05); /* Subtle grid lines */
+        }
+
+        .block {
+            border: 1px solid rgba(0, 0, 0, 0.2);
+            border-radius: 3px;
+            transition: background-color 0.05s ease;
+        }
+
+        /* Tetromino Colors */
+        .block-cyan { background-color: #00bcd4; box-shadow: inset 0 0 8px #84ffff; }
+        .block-blue { background-color: #2196f3; box-shadow: inset 0 0 8px #7bceff; }
+        .block-orange { background-color: #ff9800; box-shadow: inset 0 0 8px #ffc977; }
+        .block-yellow { background-color: #ffeb3b; box-shadow: inset 0 0 8px #ffffa8; }
+        .block-green { background-color: #4caf50; box-shadow: inset 0 0 8px #a8ffb2; }
+        .block-purple { background-color: #9c27b0; box-shadow: inset 0 0 8px #d68ffc; }
+        .block-red { background-color: #f44336; box-shadow: inset 0 0 8px #ff8981; }
+
+        /* ---------------- Info Panel ---------------- */
+        .info-panel {
+            width: 180px;
+            padding: 15px;
+            background: #2a3547;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .info-box h3 {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #4ade80;
+            margin-bottom: 8px;
+            border-bottom: 2px solid #374151;
+            padding-bottom: 5px;
+        }
+
+        .score-display {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #f9fafb;
+            text-align: center;
+        }
+
+        #next-piece-display {
+            background-color: #1f2937;
+            width: calc(4 * var(--block-size));
+            height: calc(4 * var(--block-size));
+            margin: 0 auto;
+            border-radius: 4px;
+            padding: 5px;
+            display: grid;
+            grid-template-columns: repeat(4, var(--block-size));
+            grid-template-rows: repeat(4, var(--block-size));
+        }
+
+        /* ---------------- Overlay ---------------- */
+        #game-over-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.85);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-radius: 8px;
+            z-index: 10;
+            text-align: center;
+            padding: 20px;
+        }
+
+        #game-over-overlay h2 {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 2.2rem;
+            color: #ef4444; /* Red for Game Over */
+            margin-bottom: 15px;
+        }
+
+        #game-over-overlay p {
+            font-size: 1.5rem;
+            color: #f9fafb;
+            margin-bottom: 30px;
+        }
+        
+        .restart-button {
+            padding: 12px 25px;
+            background-color: #4ade80;
+            color: #1f2937;
+            border: none;
+            border-radius: 6px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+            box-shadow: 0 4px 0 #1c8849;
+        }
+
+        .restart-button:hover {
+            background-color: #6ee7b7;
+        }
+        .restart-button:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #1c8849;
+        }
+
+        /* ---------------- Mobile/Control Buttons ---------------- */
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            width: 100%;
+            max-width: var(--board-width);
+            margin-top: 15px;
+        }
+        
+        .row-controls {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+        }
+
+        .control-button {
+            background-color: #374151;
+            color: #f9fafb;
+            border: none;
+            border-radius: 8px;
+            padding: 15px 0;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            flex-grow: 1;
+            margin: 0 5px;
+            transition: background-color 0.2s;
+            box-shadow: 0 4px 0 #1f2937;
+            width: 100px; /* Base width */
+        }
+        
+        .control-button:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #1f2937;
+        }
+
+        .control-button:hover {
+            background-color: #4b5563;
+        }
+
+        .big-button {
+            padding: 15px 0;
+        }
+        
+        /* Responsive adjustments for smaller screens */
+        @media (max-width: 768px) {
+            .board-and-info {
+                flex-direction: column;
+                align-items: center;
+            }
+            .info-panel {
+                width: var(--board-width);
+                flex-direction: row;
+                justify-content: space-around;
+                padding: 10px;
+            }
+            .info-box {
+                flex-basis: 30%;
+                text-align: center;
+            }
+            .info-box h3 {
+                border-bottom: none;
+                margin-bottom: 0;
+                font-size: 0.9rem;
+            }
+            .score-display {
+                font-size: 1.5rem;
+            }
+            .next-piece-container {
+                display: none; /* Hide next piece on small screen for space */
+            }
+            .controls {
+                max-width: 100%;
+            }
+            .control-button {
+                padding: 10px 0;
+                font-size: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <h1>웹 테트리스</h1>
+
+        <div class="game-area">
+            <div class="board-and-info">
+                
+                <!-- 정보 패널 (점수, 다음 블록) -->
+                <div class="info-panel">
+                    <div class="info-box">
+                        <h3>점수</h3>
+                        <div id="score-value" class="score-display">0</div>
+                    </div>
+                    
+                    <div class="info-box next-piece-container">
+                        <h3>다음 블록</h3>
+                        <div id="next-piece-display">
+                            <!-- Next piece cells will be generated here -->
+                        </div>
+                    </div>
+                    
+                    <div class="info-box">
+                        <h3>조작 (키보드)</h3>
+                        <ul class="text-xs text-gray-400 text-left space-y-1">
+                            <li>←, →: 이동</li>
+                            <li>↑: 회전</li>
+                            <li>↓: 소프트 드롭</li>
+                            <li>Space: 하드 드롭</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- 게임 보드 -->
+                <div id="game-board">
+                    <!-- 게임 오버 오버레이 -->
+                    <div id="game-over-overlay">
+                        <h2>GAME OVER</h2>
+                        <p>최종 점수: <span id="final-score">0</span></p>
+                        <button class="restart-button" onclick="startGame()">다시 시작</button>
+                    </div>
+                    <!-- Grid cells will be generated here by JavaScript -->
+                </div>
+            </div>
+
+            <!-- 모바일/터치 조작 버튼 -->
+            <div class="controls">
+                <!-- Rotation Button -->
+                <div class="row-controls">
+                    <button class="control-button big-button" id="btn-rotate">회전 (↑)</button>
+                </div>
+                
+                <!-- Movement Buttons -->
+                <div class="row-controls">
+                    <button class="control-button" id="btn-left">←</button>
+                    <button class="control-button" id="btn-down">↓</button>
+                    <button class="control-button" id="btn-right">→</button>
+                </div>
+                
+                <!-- Hard Drop Button -->
+                <div class="row-controls">
+                    <button class="control-button big-button" id="btn-hard-drop">하드 드롭 (Space)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --------------- Game Constants ---------------
+        const COLS = 10;
+        const ROWS = 20;
+        const BLOCK_SIZE = 30; // Defined in CSS but used for next piece sizing
+        const INITIAL_SPEED = 1000; // milliseconds
+        const TETROMINOS = [
+            { shape: [[1, 1, 1, 1]], color: 'cyan', size: 4 }, // I
+            { shape: [[1, 0, 0], [1, 1, 1]], color: 'blue', size: 3 }, // J
+            { shape: [[0, 0, 1], [1, 1, 1]], color: 'orange', size: 3 }, // L
+            { shape: [[1, 1], [1, 1]], color: 'yellow', size: 2 }, // O
+            { shape: [[0, 1, 1], [1, 1, 0]], color: 'green', size: 3 }, // S
+            { shape: [[0, 1, 0], [1, 1, 1]], color: 'purple', size: 3 }, // T
+            { shape: [[1, 1, 0], [0, 1, 1]], color: 'red', size: 3 } // Z
+        ];
+
+        // --------------- Game State Variables ---------------
+        let board = [];
+        let currentPiece = null;
+        let nextPiece = null;
+        let score = 0;
+        let isGameOver = false;
+        let gameInterval = null;
+        let dropCounter = 0;
+        let lastTime = 0;
+        let gameSpeed = INITIAL_SPEED;
+
+        // DOM elements
+        const boardEl = document.getElementById('game-board');
+        const scoreValueEl = document.getElementById('score-value');
+        const nextPieceEl = document.getElementById('next-piece-display');
+        const gameOverOverlay = document.getElementById('game-over-overlay');
+        const finalScoreEl = document.getElementById('final-score');
+
+        // --------------- Core Game Logic ---------------
+
+        // 1. Board Initialization
+        function initBoard() {
+            board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+            score = 0;
+            scoreValueEl.textContent = score;
+            isGameOver = false;
+            gameOverOverlay.style.display = 'none';
+        }
+
+        // 2. Create the HTML grid cells once
+        function createGrid() {
+            boardEl.innerHTML = '<div id="game-over-overlay" style="display:none; position:absolute; top:0; left:0; width:100%; height:100%; background-color:rgba(0, 0, 0, 0.85); flex-direction: column; justify-content: center; align-items: center; border-radius: 8px; z-index: 10; text-align: center; padding: 20px;"><h2 style="font-family: \'Press Start 2P\', cursive; font-size: 2.2rem; color: #ef4444; margin-bottom: 15px;">GAME OVER</h2><p style="font-size: 1.5rem; color: #f9fafb; margin-bottom: 30px;">최종 점수: <span id="final-score">0</span></p><button class="restart-button" onclick="startGame()">다시 시작</button></div>';
+            
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const cell = document.createElement('div');
+                    cell.id = `cell-${r}-${c}`;
+                    cell.classList.add('grid-cell');
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+
+        // 3. Piece Spawning
+        function getNewPiece() {
+            const randomIndex = Math.floor(Math.random() * TETROMINOS.length);
+            const pieceData = TETROMINOS[randomIndex];
+            
+            return {
+                shape: pieceData.shape,
+                color: pieceData.color,
+                x: Math.floor(COLS / 2) - Math.floor(pieceData.shape[0].length / 2),
+                y: 0
+            };
+        }
+
+        function spawnPiece() {
+            currentPiece = nextPiece || getNewPiece();
+            nextPiece = getNewPiece();
+            
+            // Game Over Check: If the new piece collides immediately
+            if (checkCollision(currentPiece.x, currentPiece.y, currentPiece.shape)) {
+                isGameOver = true;
+                clearInterval(gameInterval);
+                showGameOver();
+                return;
+            }
+            drawNextPiece();
+        }
+
+        // 4. Collision Detection
+        function checkCollision(x, y, shape) {
+            for (let r = 0; r < shape.length; r++) {
+                for (let c = 0; c < shape[r].length; c++) {
+                    if (shape[r][c] !== 0) {
+                        const newX = x + c;
+                        const newY = y + r;
+
+                        // Check bounds (left, right, bottom)
+                        if (newX < 0 || newX >= COLS || newY >= ROWS) {
+                            return true;
+                        }
+                        // Check if colliding with a locked piece (must check board bounds first)
+                        if (newY >= 0 && board[newY] && board[newY][newX] !== 0) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        // 5. Piece Movement
+        function move(dir) {
+            if (isGameOver) return;
+            const newX = currentPiece.x + dir;
+            if (!checkCollision(newX, currentPiece.y, currentPiece.shape)) {
+                currentPiece.x = newX;
+                drawBoard();
+            }
+        }
+
+        // 6. Piece Drop
+        function drop() {
+            if (isGameOver) return;
+            const newY = currentPiece.y + 1;
+            if (!checkCollision(currentPiece.x, newY, currentPiece.shape)) {
+                currentPiece.y = newY;
+            } else {
+                lockPiece();
+                clearLines();
+                spawnPiece();
+            }
+            drawBoard();
+        }
+
+        // 7. Hard Drop
+        function hardDrop() {
+            if (isGameOver) return;
+            let finalY = currentPiece.y;
+            while (!checkCollision(currentPiece.x, finalY + 1, currentPiece.shape)) {
+                finalY++;
+            }
+            currentPiece.y = finalY;
+            lockPiece();
+            clearLines();
+            spawnPiece();
+            drawBoard();
+        }
+
+        // 8. Piece Rotation
+        function rotateMatrix(matrix) {
+            const N = matrix.length - 1;
+            const result = matrix.map((row, i) =>
+                row.map((val, j) => matrix[N - j][i])
+            );
+            return result;
+        }
+        
+        function rotate() {
+            if (isGameOver) return;
+            const newShape = rotateMatrix(currentPiece.shape);
+            
+            // Simple Wall Kick Check (Kicking piece to the left if right collision)
+            let offsetX = 0;
+            if (checkCollision(currentPiece.x, currentPiece.y, newShape)) {
+                offsetX = -1; // Try one block left
+                if (checkCollision(currentPiece.x + offsetX, currentPiece.y, newShape)) {
+                    offsetX = 1; // Try one block right
+                    if (checkCollision(currentPiece.x + offsetX, currentPiece.y, newShape)) {
+                        return; // No valid rotation possible
+                    }
+                }
+            }
+
+            currentPiece.shape = newShape;
+            currentPiece.x += offsetX;
+            drawBoard();
+        }
+
+        // 9. Lock Piece to Board
+        function lockPiece() {
+            currentPiece.shape.forEach((row, r) => {
+                row.forEach((value, c) => {
+                    if (value) {
+                        const boardX = currentPiece.x + c;
+                        const boardY = currentPiece.y + r;
+                        // Only lock if within bounds (should always be true at this point)
+                        if (boardY >= 0 && boardY < ROWS && boardX >= 0 && boardX < COLS) {
+                            board[boardY][boardX] = currentPiece.color;
+                        }
+                    }
+                });
+            });
+        }
+
+        // 10. Clear Lines
+        function clearLines() {
+            let linesCleared = 0;
+            for (let r = ROWS - 1; r >= 0; r--) {
+                // Check if the row is full (no '0' values)
+                if (board[r].every(cell => cell !== 0)) {
+                    // Remove the full row
+                    board.splice(r, 1);
+                    // Add a new empty row at the top
+                    board.unshift(Array(COLS).fill(0));
+                    linesCleared++;
+                    r++; // Re-check the current row index, as all rows dropped down
+                }
+            }
+
+            if (linesCleared > 0) {
+                // Scoring system (e.g., 100 per line, doubling for combos)
+                const scoreMultiplier = linesCleared === 4 ? 8 : (linesCleared * 2);
+                score += (100 * linesCleared * scoreMultiplier);
+            }
+        }
+
+        // 11. Drawing and Rendering
+        function drawBoard() {
+            // Clear board
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const cell = document.getElementById(`cell-${r}-${c}`);
+                    cell.className = 'grid-cell'; // Reset class
+
+                    const blockValue = board[r][c];
+                    if (blockValue !== 0) {
+                        cell.classList.add('block', `block-${blockValue}`);
+                    }
+                }
+            }
+
+            // Draw current falling piece
+            if (currentPiece) {
+                currentPiece.shape.forEach((row, r) => {
+                    row.forEach((value, c) => {
+                        if (value) {
+                            const boardX = currentPiece.x + c;
+                            const boardY = currentPiece.y + r;
+                            
+                            if (boardY < ROWS && boardY >= 0 && boardX >= 0 && boardX < COLS) {
+                                const cell = document.getElementById(`cell-${boardY}-${boardX}`);
+                                if (cell) {
+                                    cell.classList.add('block', `block-${currentPiece.color}`);
+                                }
+                            }
+                        }
+                    });
+                });
+            }
+
+            scoreValueEl.textContent = score;
+        }
+        
+        function drawNextPiece() {
+            const piece = nextPiece;
+            const size = 4; // Max size for preview grid
+            nextPieceEl.innerHTML = '';
+            
+            // Create a 4x4 grid in the preview box
+            for (let r = 0; r < size; r++) {
+                for (let c = 0; c < size; c++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('grid-cell');
+                    cell.style.width = `calc(var(--block-size) * 0.75)`;
+                    cell.style.height = `calc(var(--block-size) * 0.75)`;
+                    
+                    if (piece && piece.shape[r] && piece.shape[r][c] === 1) {
+                        cell.classList.add('block', `block-${piece.color}`);
+                    }
+                    nextPieceEl.appendChild(cell);
+                }
+            }
+        }
+
+        // 12. Game Loop
+        function gameLoop(timestamp) {
+            if (isGameOver) return;
+            
+            const deltaTime = timestamp - lastTime;
+            lastTime = timestamp;
+            dropCounter += deltaTime;
+
+            // Automatically drop piece every 'gameSpeed' milliseconds
+            if (dropCounter > gameSpeed) {
+                drop();
+                dropCounter = 0;
+            }
+
+            drawBoard();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // 13. Game Over
+        function showGameOver() {
+            const finalScoreEl = document.getElementById('final-score');
+            finalScoreEl.textContent = score;
+            document.getElementById('game-over-overlay').style.display = 'flex';
+        }
+
+        // 14. Start Game
+        function startGame() {
+            initBoard();
+            // Start the game with the next piece already determined
+            nextPiece = getNewPiece(); 
+            spawnPiece();
+            
+            // Reset drop loop
+            if (gameInterval) clearInterval(gameInterval);
+            gameInterval = setInterval(() => {
+                if (!isGameOver) drop();
+            }, gameSpeed);
+
+            // Use requestAnimationFrame for smooth drawing (optional, but good practice)
+            // requestAnimationFrame(gameLoop); // Using setInterval for drop timing is simpler here.
+            
+            drawBoard();
+        }
+
+        // --------------- Event Handlers ---------------
+        
+        // Keyboard controls
+        function handleKeyDown(e) {
+            if (isGameOver) return;
+            switch (e.key) {
+                case 'ArrowLeft':
+                    move(-1);
+                    break;
+                case 'ArrowRight':
+                    move(1);
+                    break;
+                case 'ArrowDown':
+                    drop();
+                    break;
+                case 'ArrowUp':
+                    rotate();
+                    break;
+                case ' ': // Space bar for hard drop
+                    e.preventDefault(); // Prevent page scroll
+                    hardDrop();
+                    break;
+            }
+        }
+        
+        // Touch/Button controls
+        function setupButtonControls() {
+            document.getElementById('btn-left').addEventListener('click', () => move(-1));
+            document.getElementById('btn-right').addEventListener('click', () => move(1));
+            document.getElementById('btn-down').addEventListener('click', () => drop());
+            document.getElementById('btn-rotate').addEventListener('click', () => rotate());
+            document.getElementById('btn-hard-drop').addEventListener('click', () => hardDrop());
+        }
+
+        // --------------- Initialization ---------------
+        window.onload = function () {
+            createGrid();
+            setupButtonControls();
+            document.addEventListener('keydown', handleKeyDown);
+            startGame();
+        }
+    </script>
+</body>
+</html>
